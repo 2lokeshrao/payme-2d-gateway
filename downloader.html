@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>VIP Platforms Excel Downloader</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding-top: 50px; background: #f9f9f9; }
+    button { background: #0288d1; color: white; border: none; padding: 15px 32px; font-size: 16px; cursor: pointer; border-radius: 4px; }
+    button:hover { background: #01579b; }
+    #status { margin-top: 20px; font-weight: bold; color: #555; }
+  </style>
+</head>
+<body>
+  <h2>VIP Rewards Gaming - Excel Downloader</h2>
+  <button onclick="download()">Download Excel (CSV) File</button>
+  <p id="status"></p>
+
+  <script>
+    const baseUrl = "https://firestore.googleapis.com/v1/projects/alien-aura-2xctm/databases/ai-studio-viprewardsgaming-107607cc-236e-4fc6-91c7-209f529cf75b/documents/";
+
+    async function getCollection(name) {
+      let response = await fetch(baseUrl + name);
+      if (!response.ok) return null;
+      let data = await response.json();
+      let output = {};
+      
+      (data.documents || []).forEach(doc => {
+        let docId = doc.name.split('/').pop();
+        let fields = {};
+        for (let key in doc.fields) {
+          fields[key] = Object.values(doc.fields[key])[0];
+        }
+        output[docId] = fields;
+      });
+      return output;
+    }
+
+    async function download() {
+      const status = document.getElementById('status');
+      status.innerText = "Fetching all platforms...";
+      
+      let data = await getCollection("platforms") || await getCollection("platform");
+      
+      if (!data || Object.keys(data).length === 0) {
+        status.innerText = "Data nahi mila! Kripya collection name check karein.";
+        return;
+      }
+
+      // 1. Columns/Headers identify karein
+      let headersSet = new Set(["platform_name"]);
+      for (let id in data) {
+        for (let key in data[id]) {
+          headersSet.add(key);
+        }
+      }
+      let headers = Array.from(headersSet);
+
+      // 2. CSV Rows generate karein
+      let csvRows = [headers.join(",")];
+
+      for (let id in data) {
+        let row = headers.map(header => {
+          if (header === "platform_name") return `"${id}"`;
+          let value = data[id][header] !== undefined ? data[id][header] : "";
+          // Quotes aur special characters escape karein
+          return `"${String(value).replace(/"/g, '""')}"`;
+        });
+        csvRows.push(row.join(","));
+      }
+
+      // UTF-8 BOM add karein taaki Excel characters ko theek se read kare
+      let csvContent = "\uFEFF" + csvRows.join("\n");
+      let blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      
+      // 3. File download trigger karein
+      let a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = "all_platforms_data.csv";
+      a.click();
+      
+      status.innerText = "Excel (CSV) file downloaded successfully!";
+    }
+  </script>
+</body>
+</html>
