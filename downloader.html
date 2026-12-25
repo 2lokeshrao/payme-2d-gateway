@@ -3,16 +3,22 @@
 <head>
   <title>VIP Platforms Excel Downloader</title>
   <style>
-    body { font-family: Arial, sans-serif; text-align: center; padding-top: 50px; background: #f9f9f9; }
-    button { background: #0288d1; color: white; border: none; padding: 15px 32px; font-size: 16px; cursor: pointer; border-radius: 4px; }
+    body { font-family: Arial, sans-serif; text-align: center; padding-top: 50px; background: #f4f7f6; }
+    .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: inline-block; max-width: 500px; width: 100%; }
+    input { padding: 10px; font-size: 16px; width: 80%; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
+    button { background: #0288d1; color: white; border: none; padding: 12px 25px; font-size: 16px; cursor: pointer; border-radius: 4px; width: 85%; }
     button:hover { background: #01579b; }
-    #status { margin-top: 20px; font-weight: bold; color: #555; }
+    #status { margin-top: 15px; font-weight: bold; color: #555; }
   </style>
 </head>
 <body>
-  <h2>VIP Rewards Gaming - Excel Downloader</h2>
-  <button onclick="download()">Download Excel (CSV) File</button>
-  <p id="status"></p>
+  <div class="card">
+    <h2>VIP Rewards - Excel Downloader</h2>
+    <p>Apne collection ka sahi naam niche likhein:</p>
+    <input type="text" id="colName" value="plateforms" placeholder="e.g., plateforms, platforms, platform">
+    <button onclick="download()">Download Excel (CSV)</button>
+    <p id="status"></p>
+  </div>
 
   <script>
     const baseUrl = "https://firestore.googleapis.com/v1/projects/alien-aura-2xctm/databases/ai-studio-viprewardsgaming-107607cc-236e-4fc6-91c7-209f529cf75b/documents/";
@@ -36,48 +42,53 @@
 
     async function download() {
       const status = document.getElementById('status');
-      status.innerText = "Fetching all platforms...";
+      const inputVal = document.getElementById('colName').value.trim();
+      status.style.color = "#0288d1";
+      status.innerText = `Fetching '${inputVal}' data...`;
       
-      let data = await getCollection("platforms") || await getCollection("platform");
+      let data = await getCollection(inputVal);
       
+      // Automatic backup checking
+      if (!data && inputVal === "platforms") {
+        status.innerText = "platforms nahi mila, plateforms try kar rahe hain...";
+        data = await getCollection("plateforms");
+      }
+      if (!data && inputVal === "plateforms") {
+        status.innerText = "plateforms nahi mila, platform try kar rahe hain...";
+        data = await getCollection("platform");
+      }
+
       if (!data || Object.keys(data).length === 0) {
-        status.innerText = "Data nahi mila! Kripya collection name check karein.";
+        status.style.color = "red";
+        status.innerText = "Sahi collection nahi mili! Kripya sahi spelling box me daalein.";
         return;
       }
 
-      // 1. Columns/Headers identify karein
       let headersSet = new Set(["platform_name"]);
       for (let id in data) {
-        for (let key in data[id]) {
-          headersSet.add(key);
-        }
+        for (let key in data[id]) { headersSet.add(key); }
       }
       let headers = Array.from(headersSet);
-
-      // 2. CSV Rows generate karein
       let csvRows = [headers.join(",")];
 
       for (let id in data) {
-        let row = headers.map(header => {
-          if (header === "platform_name") return `"${id}"`;
-          let value = data[id][header] !== undefined ? data[id][header] : "";
-          // Quotes aur special characters escape karein
-          return `"${String(value).replace(/"/g, '""')}"`;
+        let row = headers.map(h => {
+          if (h === "platform_name") return `"${id}"`;
+          let v = data[id][h] !== undefined ? data[id][h] : "";
+          return `"${String(v).replace(/"/g, '""')}"`;
         });
         csvRows.push(row.join(","));
       }
 
-      // UTF-8 BOM add karein taaki Excel characters ko theek se read kare
       let csvContent = "\uFEFF" + csvRows.join("\n");
       let blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      
-      // 3. File download trigger karein
       let a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = "all_platforms_data.csv";
+      a.download = "vip_platforms_excel.csv";
       a.click();
       
-      status.innerText = "Excel (CSV) file downloaded successfully!";
+      status.style.color = "green";
+      status.innerText = "Excel (CSV) file successfully downloaded!";
     }
   </script>
 </body>
